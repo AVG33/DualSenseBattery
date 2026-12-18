@@ -1,0 +1,9 @@
+/bin/
+/obj/
+.vs/
+*.user
+*.suo
+*.pfx
+*.p12
+*.key
+.env
