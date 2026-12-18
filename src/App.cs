@@ -7,10 +7,10 @@ using Microsoft.Win32;
 using System.Reflection;
 [assembly: AssemblyTitle("DualSense Battery")]
 [assembly: AssemblyProduct("DualSense Battery")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 [assembly: AssemblyDescription("Индикатор заряда DualSense для USB и Bluetooth")]
 
-class BatteryWindow : Form
+partial class BatteryWindow : Form
 {
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run", Product = "DualSenseBattery";
     readonly NotifyIcon tray = new NotifyIcon();
@@ -87,6 +87,7 @@ class BatteryWindow : Form
             Display(reading);
         };
         menu.Items.Add(AppTheme.MenuItem());
+        InitUpdates();
         menu.Items.Add(pinItem);
         menu.Items.Add(hideItem);
         menu.Items.Add(launchItem);
@@ -119,6 +120,7 @@ class BatteryWindow : Form
         tray.ContextMenuStrip = menu;
         tray.MouseClick += delegate (object sender, MouseEventArgs e)
         {
+            if (updates != null) { updates.Activate(); return; }
             if (e.Button == MouseButtons.Left)
             {
                 if (Visible)
@@ -134,13 +136,14 @@ class BatteryWindow : Form
         int themeTicks = 0;
         clock.Tick += delegate
         {
+            UpdateTick();
             if (++themeTicks >= 4)
             {
                 themeTicks = 0;
                 if (AppTheme.Mode == 0)
                     AppTheme.Refresh();
             }
-            if (reopen.WaitOne(0))
+            if (updates == null && reopen.WaitOne(0))
                 Reveal();
             if (!placing && delay > 0 && --delay == 0)
                 PlaceIcon();
@@ -168,6 +171,7 @@ class BatteryWindow : Form
         }
         if (m.Msg == Overflow.Callback && overflow && !stopped)
         {
+            if (updates != null) { updates.Activate(); return; }
             if (m.LParam.ToInt32() == 0x202)
             {
                 if (Visible)
@@ -448,7 +452,7 @@ class BatteryWindow : Form
         if (target == 5)
             ToggleMinimize();
         if (target == 8)
-            AppTheme.Show(this, (int)(212 * zoom), (int)(47 * zoom));
+            AppTheme.Show(this, (int)(321 * zoom), (int)(47 * zoom));
         if (target == 6)
             TaskbarSettings();
     }
@@ -465,6 +469,10 @@ class BatteryWindow : Form
             return true;
         }
         return base.ProcessCmdKey(ref msg, key);
+    }
+    bool UpdateBlocked()
+    {
+        return false;
     }
     void Quit()
     {
@@ -488,6 +496,7 @@ class BatteryWindow : Form
         {
             stopped = true;
             AppTheme.Changed -= OnAppearance;
+            AppTheme.OpenUpdates = null;
             clock.Dispose();
             if (overflow && IsHandleCreated)
                 Overflow.Remove(Handle);
@@ -506,7 +515,9 @@ class BatteryWindow : Form
         using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DualSenseBattery.Reveal.v1", out first))
         {
             bool trayOnly = Array.IndexOf(args, "--tray") >= 0;
-            if (!first)
+            bool handoff = args.Length == 3 && trayOnly && args[1] == "--handoff";
+            if (first && handoff) return;
+            if (!first && !handoff)
             {
                 if (!trayOnly)
                     show.Set();
@@ -520,6 +531,15 @@ class BatteryWindow : Form
             {
                 if (!hidden)
                     window.Reveal();
+                if (handoff)
+                {
+                    if (!Install.Accept(args[2])) return;
+                    window.BeginInvoke((MethodInvoker)delegate
+                    {
+                        if (window.tray.Visible)
+                            window.tray.ShowBalloonTip(4000, window.Text, "Установлена версия " + window.feed.Current, ToolTipIcon.Info);
+                    });
+                }
                 Application.Run();
             }
         }
