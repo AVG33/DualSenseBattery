@@ -7,7 +7,7 @@ using Microsoft.Win32;
 using System.Reflection;
 [assembly: AssemblyTitle("DualSense Battery")]
 [assembly: AssemblyProduct("DualSense Battery")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 [assembly: AssemblyDescription("Индикатор заряда DualSense для USB и Bluetooth")]
 
 class BatteryWindow : Form
@@ -52,6 +52,9 @@ class BatteryWindow : Form
     public BatteryWindow(EventWaitHandle signal)
     {
         reopen = signal;
+        AppTheme.Init(Settings);
+        AppTheme.Style(menu);
+        AppTheme.Changed += OnAppearance;
         Text = "DualSense Battery";
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
@@ -83,6 +86,7 @@ class BatteryWindow : Form
             catch { }
             Display(reading);
         };
+        menu.Items.Add(AppTheme.MenuItem());
         menu.Items.Add(pinItem);
         menu.Items.Add(hideItem);
         menu.Items.Add(launchItem);
@@ -127,8 +131,15 @@ class BatteryWindow : Form
         SelectTray();
         SchedulePlacement();
         clock.Interval = 500;
+        int themeTicks = 0;
         clock.Tick += delegate
         {
+            if (++themeTicks >= 4)
+            {
+                themeTicks = 0;
+                if (AppTheme.Mode == 0)
+                    AppTheme.Refresh();
+            }
             if (reopen.WaitOne(0))
                 Reveal();
             if (!placing && delay > 0 && --delay == 0)
@@ -323,6 +334,11 @@ class BatteryWindow : Form
             catch (InvalidOperationException) { }
         });
     }
+    void OnAppearance()
+    {
+        BackColor = AppTheme.Paper;
+        Invalidate();
+    }
     static bool IsLight()
     {
         if (SystemInformation.HighContrast)
@@ -372,7 +388,9 @@ class BatteryWindow : Form
     int Hit(Point pt)
     {
         float x = pt.X / zoom, y = pt.Y / zoom;
-        if (x > 338 && y < 52)
+        if (x >= 300 && x < 341 && y < 52)
+            return 8;
+        if (x >= 341 && y < 52)
             return 1;
         if (x < 275 && y > 205 && y < 241)
             return 4;
@@ -429,6 +447,8 @@ class BatteryWindow : Form
             TogglePin();
         if (target == 5)
             ToggleMinimize();
+        if (target == 8)
+            AppTheme.Show(this, (int)(212 * zoom), (int)(47 * zoom));
         if (target == 6)
             TaskbarSettings();
     }
@@ -467,6 +487,7 @@ class BatteryWindow : Form
         if (disposing && !stopped)
         {
             stopped = true;
+            AppTheme.Changed -= OnAppearance;
             clock.Dispose();
             if (overflow && IsHandleCreated)
                 Overflow.Remove(Handle);

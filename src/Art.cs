@@ -7,9 +7,55 @@ using System.Runtime.InteropServices;
 static class Art
 {
     public const int W = 396, H = 320;
-    static Color Ink = Color.FromArgb(21, 32, 55), Blue = Color.FromArgb(42, 94, 229), Green = Color.FromArgb(0, 141, 100),
-        Muted = Color.FromArgb(91, 106, 131), Gray = Color.FromArgb(226, 232, 241), Paper = Color.FromArgb(248, 250, 254),
-        Red = Color.FromArgb(206, 62, 55);
+    static Color Ink
+    {
+        get
+        {
+            return AppTheme.Ink;
+        }
+    }
+    static Color Blue
+    {
+        get
+        {
+            return AppTheme.Accent;
+        }
+    }
+    static Color Green
+    {
+        get
+        {
+            return AppTheme.Green;
+        }
+    }
+    static Color Muted
+    {
+        get
+        {
+            return AppTheme.Muted;
+        }
+    }
+    static Color Gray
+    {
+        get
+        {
+            return AppTheme.Line;
+        }
+    }
+    static Color Paper
+    {
+        get
+        {
+            return AppTheme.Paper;
+        }
+    }
+    static Color Red
+    {
+        get
+        {
+            return AppTheme.Red;
+        }
+    }
     static Color Accent(Reading r)
     {
         return r.Charging || r.Percent == 100 ? Green : r.Low || r.Raw >= 160 ? Red : r.Percent < 0 ? Muted : Blue;
@@ -96,8 +142,8 @@ static class Art
             pad.AddBezier(117, 10, 117, 15, 111, 39, 106, 39);
             pad.AddLine(106, 39, 60, 39);
             pad.AddBezier(60, 39, 55, 39, 49, 15, 49, 10);
-            using (var b = new LinearGradientBrush(new Point(0, 8), new Point(0, 39), Color.White, Gray))
-            using (var pen = new Pen(active ? Blue : edge, 2.4f))
+            using (var b = new LinearGradientBrush(new Point(0, 8), new Point(0, 39), Color.White, Color.FromArgb(226, 232, 241)))
+            using (var pen = new Pen(active ? Color.FromArgb(42, 94, 229) : edge, 2.4f))
             {
                 g.FillPath(b, pad);
                 g.DrawPath(pen, pad);
@@ -107,15 +153,15 @@ static class Art
         {
             int sx = i == 0 ? 55 : 111;
             Dot(g, dark, sx, 55, 15);
-            Dot(g, Muted, sx, 55, 11);
-            Dot(g, Ink, sx, 55, 10);
+            Dot(g, Color.FromArgb(91, 106, 131), sx, 55, 11);
+            Dot(g, Color.FromArgb(21, 32, 55), sx, 55, 10);
             Dot(g, Color.FromArgb(61, 73, 93), sx, 55, 8);
-            Fill(g, Muted, i == 0 ? 42 : 120, 14, 4, 8, 2);
+            Fill(g, Color.FromArgb(91, 106, 131), i == 0 ? 42 : 120, 14, 4, 8, 2);
         }
         for (int j = 0; j < 3; j++)
-        for (int k = 0; k < 5 - j; k++)
-            Dot(g, Muted, 75 + k * 4 + j * 2, 42 + j * 3, 0.85f);
-        Fill(g, Gray, 79, 58, 8, 2, 1);
+            for (int k = 0; k < 5 - j; k++)
+                Dot(g, Color.FromArgb(91, 106, 131), 75 + k * 4 + j * 2, 42 + j * 3, 0.85f);
+        Fill(g, Color.FromArgb(226, 232, 241), 79, 58, 8, 2, 1);
         for (int i = 0; i < 4; i++)
         {
             var save = g.Save();
@@ -123,7 +169,7 @@ static class Art
             g.RotateTransform(90 * i);
             Fill(g, edge, -4.5f, -13, 9, 11, 2);
             Fill(g, Color.FromArgb(244, 247, 252), -3.5f, -12, 7, 9, 2);
-            using (var b = new SolidBrush(Muted))
+            using (var b = new SolidBrush(Color.FromArgb(91, 106, 131)))
                 g.FillPolygon(b, new Point[] { new Point(-2, -8), new Point(0, -11), new Point(2, -8) });
             g.Restore(save);
         }
@@ -133,7 +179,7 @@ static class Art
             Dot(g, edge, xs[i], ys[i], 6.3f);
             Dot(g, Color.White, xs[i], ys[i], 5.4f);
         }
-        using (var pen = new Pen(Muted, 1.1f))
+        using (var pen = new Pen(Color.FromArgb(91, 106, 131), 1.1f))
         {
             g.DrawPolygon(pen, new Point[] { new Point(133, 19), new Point(136, 24), new Point(130, 24) });
             g.DrawEllipse(pen, 142, 31, 6, 6);
@@ -145,8 +191,8 @@ static class Art
     }
     static void Switch(Graphics g, float y, string title, bool on, bool hover)
     {
-        Fill(g, on ? (hover ? Color.FromArgb(22, 72, 206) : Blue) : hover ? Muted : Color.FromArgb(151, 165, 184), 24, y - 9.5f, 34, 19, 9.5f);
-        Dot(g, Color.White, on ? 48.5f : 33.5f, y, 7);
+        Fill(g, on ? (hover ? (AppTheme.Dark ? Color.White : Color.FromArgb(26, 79, 148)) : Blue) : hover ? Muted : AppTheme.ToggleOff, 24, y - 9.5f, 34, 19, 9.5f);
+        Dot(g, on ? AppTheme.OnAccent : Color.White, on ? 48.5f : 33.5f, y, 7);
         Label(g, title, 69, y, 14, hover || on ? Ink : Muted);
     }
     public static void Paint(Graphics g, Reading r, bool startup, int hover, bool pin = true, bool minimize = true, bool failed = false)
@@ -159,10 +205,13 @@ static class Art
         if (r.Link != "")
         {
             int w = r.Link == "USB" ? 64 : 96;
-            Fill(g, Color.FromArgb(229, 237, 255), 132, 16, w, 25, 12);
+            Fill(g, AppTheme.Tint, 132, 16, w, 25, 12);
             Dot(g, Blue, 146, 28.5f, 3.5f);
             Label(g, r.Link, 156, 28, 13, Blue, true);
         }
+        if (hover == 8)
+            Fill(g, Gray, 303, 10, 36, 36, 10);
+        AppTheme.Symbol(g, 321, 28, hover == 8 ? Blue : Muted);
         if (hover == 1)
             Fill(g, Gray, 343, 10, 36, 36, 10);
         using (var pen = new Pen(Muted, 1.8f))
@@ -255,9 +304,9 @@ static class Art
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             Color fg = light ? Color.FromArgb(31, 35, 43) : Color.White;
-            Color active = r.Low || r.Raw >= 160 ? (light ? Red : Color.FromArgb(255, 102, 97))
-                : r.Charging || r.Percent == 100 ? (light ? Green : Color.FromArgb(68, 230, 151))
-                : light ? Blue : Color.FromArgb(86, 176, 255);
+            Color active = r.Low || r.Raw >= 160 ? (light ? Color.FromArgb(190, 55, 62) : Color.FromArgb(255, 102, 97))
+                : r.Charging || r.Percent == 100 ? (light ? Color.FromArgb(0, 130, 95) : Color.FromArgb(68, 230, 151))
+                : light ? Color.FromArgb(42, 94, 229) : Color.FromArgb(86, 176, 255);
             if (r.Percent < 0)
             {
                 MiniPad(g, r.Raw >= 160 ? active : Color.FromArgb(165, fg), 0, size * .18f, size);
